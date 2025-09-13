@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StockCarnes - Control de Inventario</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #2e7d32;
+            --primary-light: #4caf50;
+            --primary-dark: #1b5e20;
+            --accent-color: #ff5722;
+            --text-color: #333;
+            --text-light: #666;
+            --background: #f8f8f8;
+            --card-bg: #ffffff;
+            --shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            --radius: 12px;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background-color: var(--background);
+            color: var(--text-color);
+            padding: 80px 0 70px; /* Espacio para las barras superior e inferior */
+        }
+        
+        /* Barra superior */
+        .top-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            background-color: var(--card-bg);
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: var(--shadow);
+            z-index: 1000;
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .logo-icon {
+            font-size: 24px;
+            color: var(--primary-color);
+        }
+        
+        .logo-text {
+            font-weight: bold;
+            font-size: 20px;
+            color: var(--primary-dark);
+        }
+        
+        .cart-icon {
+            position: relative;
+            font-size: 22px;
+            color: var(--primary-dark);
+            cursor: pointer;
+        }
+        
+        .cart-count {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            background-color: var(--accent-color);
+            color: white;
+            font-size: 12px;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+        
+        /* Modal de vista previa */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal-content {
+            background-color: var(--card-bg);
+            border-radius: var(--radius);
+            width: 90%;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: var(--shadow);
+            animation: modalFadeIn 0.3s;
+        }
+        
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .modal-header {
+            padding: 20px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .modal-title {
+            color: var(--primary-color);
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .close-modal {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: var(--text-light);
+        }
+        
+        .modal-body {
+            padding: 20px;
+        }
+        
+        .modal-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        
+        .modal-item:last-child {
+            border-bottom: none;
+        }
+        
+        .modal-actions {
+            padding: 20px;
+            border-top: 1px solid #eee;
+            display: flex;
+            justify-content: flex-end;
+            gap: 15px;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border-radius: 30px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+        }
+        
+        .btn-primary:hover {
+            background-color: var(--primary-dark);
+        }
+        
+        .btn-outline {
+            background-color: transparent;
+            border: 1px solid var(--primary-color);
+            color: var(--primary-color);
+        }
+        
+        .btn-outline:hover {
+            background-color: #f0f8f0;
+        }
+        
+        /* Contenido principal */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+        
+        .welcome-banner {
+            background: linear-gradient(135deg, var(--primary-light), var(--primary-dark));
+            color: white;
+            border-radius: var(--radius);
+            padding: 25px;
+            margin-bottom: 25px;
+            text-align: center;
+            box-shadow: var(--shadow);
+        }
+        
+        .welcome-banner h2 {
+            margin-bottom: 10px;
+            font-size: 24px;
+        }
+        
+        .welcome-banner p {
+            opacity: 0.9;
+        }
+        
+        .category-section {
+            display: none;
+            background-color: var(--card-bg);
+            border-radius: var(--radius);
+            padding: 20px;
+            margin-bottom: 25px;
+            box-shadow: var(--shadow);
+        }
+        
+        .category-section.active {
+            display: block;
+            animation: fadeIn 0.4s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .category-title {
+            color: var(--primary-color);
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #e8f5e9;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .category-title i {
+            font-size: 22px;
+        }
+        
+        .products-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 20px;
+        }
+        
+        .product-card {
+            background-color: var(--card-bg);
+            border-radius: var(--radius);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid #e8f5e9;
+            transition: transform 0.3s, box-shadow 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .product-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+        }
+        
+        .product-card::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary-light), var(--primary-dark));
+            transform: scaleX(0);
+            transform-origin: left;
+            transition: transform 0.3s;
+        }
+        
+        .product-card:hover::after {
+            transform: scaleX(1);
+        }
+        
+        .product-name {
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: var(--text-color);
+            font-size: 16px;
+        }
+        
+        .quantity-controls {
+            display: flex;
+            align-items: center;
+            margin-top: 15px;
+        }
+        
+        .quantity-btn {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s;
+        }
+        
+        .quantity-btn:hover {
+            background-color: var(--primary-dark);
+        }
+        
+        .quantity-input {
+            width: 60px;
+            text-align: center;
+            margin: 0 12px;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-weight: 600;
+        }
+        
+        /* Menú inferior */
+        .bottom-menu {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background-color: var(--card-bg);
+            display: flex;
+            justify-content: space-around;
+            box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.08);
+            z-index: 1000;
+            padding: 10px 0;
+        }
+        
+        .menu-btn {
+            flex: 1;
+            padding: 12px;
+            text-align: center;
+            background-color: transparent;
+            border: none;
+            cursor: pointer;
+            font-weight: 500;
+            color: var(--text-light);
+            transition: color 0.3s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            font-size: 13px;
+        }
+        
+        .menu-btn i {
+            font-size: 20px;
+            transition: transform 0.3s;
+        }
+        
+        .menu-btn.active {
+            color: var(--primary-color);
+        }
+        
+        .menu-btn.active i {
+            transform: translateY(-3px);
+        }
+        
+        .menu-btn:hover {
+            color: var(--primary-dark);
+        }
+        
+        .menu-btn:hover i {
+            transform: translateY(-3px);
+        }
+        
+        /* Botones de acción */
+        .actions {
+            display: flex;
+            justify-content: center;
+            margin: 30px 0;
+        }
+        
+        .generate-btn {
+            background: linear-gradient(135deg, var(--primary-light), var(--primary-dark));
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            box-shadow: 0 4px 8px rgba(46, 125, 50, 0.3);
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .generate-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 12px rgba(46, 125, 50, 0.4);
+        }
+        
+        /* Reporte */
+        .report {
+            background-color: var(--card-bg);
+            border-radius: var(--radius);
+            padding: 25px;
+            margin-top: 25px;
+            box-shadow: var(--shadow);
+            display: none;
+        }
+        
+        .report-title {
+            color: var(--primary-color);
+            margin-bottom: 20px;
+            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        
+        .report-item {
+            padding: 12px 15px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .report-item:last-child {
+            border-bottom: none;
+        }
+        
+        .report-product {
+            font-weight: 500;
+        }
+        
+        .report-quantity {
+            background-color: var(--primary-light);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-light);
+        }
+        
+        .empty-state i {
+            font-size: 48px;
+            margin-bottom: 15px;
+            color: #ccc;
+        }
+        
+        @media (max-width: 768px) {
+            .products-grid {
+                grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            }
+            
+            .logo-text {
+                font-size: 18px;
+            }
+            
+            .welcome-banner h2 {
+                font-size: 20px;
+            }
+            
+            .menu-btn {
+                font-size: 12px;
+            }
+            
+            .menu-btn i {
+                font-size: 18px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .products-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .logo-text {
+                display: none;
+            }
+            
+            .modal-content {
+                width: 95%;
+            }
+            
+            .modal-actions {
+                flex-direction: column;
+            }
+            
+            .btn {
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Barra superior -->
+    <div class="top-bar">
+        <div class="logo">
+            <i class="fas fa-drumstick-bite logo-icon"></i>
+            <span class="logo-text">StockCarnes</span>
+        </div>
+        <div class="cart-icon" id="cart-preview">
+            <i class="fas fa-shopping-cart"></i>
+            <span class="cart-count" id="cart-count">0</span>
+        </div>
+    </div>
+    
+    <!-- Modal de vista previa -->
+    <div class="modal" id="preview-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-list-alt"></i> Vista Previa de Faltantes</h3>
+                <button class="close-modal" id="close-modal">&times;</button>
+            </div>
+            <div class="modal-body" id="modal-body">
+                <!-- Contenido dinámico -->
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-outline" id="close-btn">Cerrar</button>
+                <button class="btn btn-primary" id="generate-pdf">
+                    <i class="fas fa-file-pdf"></i> Generar PDF
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <div class="container">
+        <!-- Banner de bienvenida -->
+        <div class="welcome-banner">
+            <h2>Control de Stock de Carnicería</h2>
+            <p>Selecciona una categoría y agrega los productos que necesitas reponer</p>
+        </div>
+        
+        <!-- Sección Vacuno -->
+        <section id="vacuno" class="category-section">
+            <h2 class="category-title"><i class="fas fa-cow"></i> Productos de Vacuno</h2>
+            <div class="products-grid" id="vacuno-products">
+                <!-- Los productos se cargarán con JavaScript -->
+            </div>
+        </section>
+        
+        <!-- Sección Cerdo -->
+        <section id="cerdo" class="category-section">
+            <h2 class="category-title"><i class="fas fa-piggy-bank"></i> Productos de Cerdo</h2>
+            <div class="products-grid" id="cerdo-products">
+                <!-- Los productos se cargarán con JavaScript -->
+            </div>
+        </section>
+        
+        <!-- Sección Pollo -->
+        <section id="pollo" class="category-section">
+            <h2 class="category-title"><i class="fas fa-kiwi-bird"></i> Productos de Pollo</h2>
+            <div class="products-grid" id="pollo-products">
+                <!-- Los productos se cargarán con JavaScript -->
+            </div>
+        </section>
+        
+        <!-- Sección Artesanal -->
+        <section id="artesanal" class="category-section">
+            <h2 class="category-title"><i class="fas fa-mortar-pestle"></i> Productos Artesanales</h2>
+            <div class="products-grid" id="artesanal-products">
+                <!-- Los productos se cargarán con JavaScript -->
+            </div>
+        </section>
+        
+        <div class="actions">
+            <button class="generate-btn" id="generate-report">
+                <i class="fas fa-file-alt"></i> Generar Reporte de Faltantes
+            </button>
+        </div>
+        
+        <div class="report" id="report">
+            <h2 class="report-title"><i class="fas fa-clipboard-list"></i> Productos Faltantes</h2>
+            <div id="report-content"></div>
+        </div>
+    </div>
+    
+    <!-- Menú inferior -->
+    <div class="bottom-menu">
+        <button class="menu-btn active" data-category="vacuno">
+            <i class="fas fa-cow"></i>
+            <span>Vacuno</span>
+        </button>
+        <button class="menu-btn" data-category="cerdo">
+            <i class="fas fa-piggy-bank"></i>
+            <span>Cerdo</span>
+        </button>
+        <button class="menu-btn" data-category="pollo">
+            <i class="fas fa-kiwi-bird"></i>
+            <span>Pollo</span>
+        </button>
+        <button class="menu-btn" data-category="artesanal">
+            <i class="fas fa-mortar-pestle"></i>
+            <span>Artesanal</span>
+        </button>
+    </div>
+
+    <script>
+        // Inicializar jsPDF
+        window.jsPDF = window.jspdf.jsPDF;
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            // Datos de productos
+            const products = {
+                vacuno: [
+                    "Asado de tirar", "Carnicero", "Punta picana", "Asiento", "Palanca", 
+                    "Punta de ganso", "Abastece", "Pollo ganso", "Punta paleta", 
+                    "Posta paleta", "Carne molida", "Huachalomo", "Lomo vetado", 
+                    "Filete", "Lomo liso", "Sobrecostilla", "Posta rosada", 
+                    "Tapapecho", "Poncho parrillero", "Entraña"
+                ],
+                cerdo: [
+                    "Entraña", "Malaya", "Pulpa pierna", "Chuleta de centro", 
+                    "Chuleta vetada", "Prietas"
+                ],
+                pollo: [
+                    "Pechuga entera", "Pechuga deshuesada", "Tuto entero", 
+                    "Tuto ala", "Aviones de pollo"
+                ],
+                artesanal: [
+                    "Longaniza"
+                ]
+            };
+            
+            // Elementos del DOM
+            const categorySections = document.querySelectorAll('.category-section');
+            const menuButtons = document.querySelectorAll('.menu-btn');
+            const generateBtn = document.getElementById('generate-report');
+            const report = document.getElementById('report');
+            const reportContent = document.getElementById('report-content');
+            const cartCount = document.getElementById('cart-count');
+            const cartPreview = document.getElementById('cart-preview');
+            const previewModal = document.getElementById('preview-modal');
+            const closeModal = document.getElementById('close-modal');
+            const closeBtn = document.getElementById('close-btn');
+            const generatePdf = document.getElementById('generate-pdf');
+            const modalBody = document.getElementById('modal-body');
+            
+            // Variables de estado
+            let selectedProducts = {};
+            let totalItems = 0;
+            
+            // Cargar productos en las secciones
+            for (const category in products) {
+                const productsGrid = document.getElementById(`${category}-products`);
+                products[category].forEach(product => {
+                    const productCard = document.createElement('div');
+                    productCard.className = 'product-card';
+                    productCard.innerHTML = `
+                        <div class="product-name">${product}</div>
+                        <div class="quantity-controls">
+                            <button class="quantity-btn minus" data-product="${product}">-</button>
+                            <input type="number" class="quantity-input" id="${product}" value="0" min="0">
+                            <button class="quantity-btn plus" data-product="${product}">+</button>
+                        </div>
+                    `;
+                    productsGrid.appendChild(productCard);
+                    
+                    // Inicializar el objeto de productos seleccionados
+                    selectedProducts[product] = 0;
+                });
+            }
+            
+            // Event listeners para botones de menú
+            menuButtons.forEach(button => {
+                button.addEventListener('click', function() {
+                    const category = this.getAttribute('data-category');
+                    
+                    // Actualizar botones activos
+                    menuButtons.forEach(btn => btn.classList.remove('active'));
+                    this.classList.add('active');
+                    
+                    // Mostrar sección correspondiente
+                    categorySections.forEach(section => section.classList.remove('active'));
+                    document.getElementById(category).classList.add('active');
+                });
+            });
+            
+            // Event listeners para botones de cantidad
+            document.addEventListener('click', function(e) {
+                if (e.target.classList.contains('quantity-btn')) {
+                    const product = e.target.getAttribute('data-product');
+                    const input = document.getElementById(product);
+                    let value = parseInt(input.value);
+                    
+                    if (e.target.classList.contains('plus')) {
+                        input.value = value + 1;
+                        selectedProducts[product] = value + 1;
+                        totalItems++;
+                    } else if (e.target.classList.contains('minus') && value > 0) {
+                        input.value = value - 1;
+                        selectedProducts[product] = value - 1;
+                        totalItems--;
+                    }
+                    
+                    // Actualizar contador del carrito
+                    cartCount.textContent = totalItems;
+                }
+            });
+            
+            // Abrir modal de vista previa
+            cartPreview.addEventListener('click', function() {
+                updateModalContent();
+                previewModal.style.display = 'flex';
+            });
+            
+            // Cerrar modal
+            closeModal.addEventListener('click', function() {
+                previewModal.style.display = 'none';
+            });
+            
+            closeBtn.addEventListener('click', function() {
+                previewModal.style.display = 'none';
+            });
+            
+            // Cerrar modal al hacer clic fuera del contenido
+            previewModal.addEventListener('click', function(e) {
+                if (e.target === previewModal) {
+                    previewModal.style.display = 'none';
+                }
+            });
+            
+            // Generar reporte
+            generateBtn.addEventListener('click', function() {
+                generateReport();
+            });
+            
+            // Generar PDF
+            generatePdf.addEventListener('click', function() {
+                generatePdfReport();
+            });
+            
+            // Actualizar contenido del modal
+            function updateModalContent() {
+                const missingProducts = getMissingProducts();
+                
+                if (missingProducts.length > 0) {
+                    let modalHTML = '';
+                    missingProducts.forEach(item => {
+                        modalHTML += `
+                            <div class="modal-item">
+                                <span>${item.name}</span>
+                                <span><strong>${item.quantity}</strong> unidades</span>
+                            </div>
+                        `;
+                    });
+                    modalBody.innerHTML = modalHTML;
+                } else {
+                    modalBody.innerHTML = `
+                        <div class="empty-state">
+                            <i class="fas fa-check-circle"></i>
+                            <p>No hay productos faltantes en el inventario</p>
+                        </div>
+                    `;
+                }
+            }
+            
+            // Obtener productos faltantes
+            function getMissingProducts() {
+                const missingProducts = [];
+                
+                for (const product in selectedProducts) {
+                    if (selectedProducts[product] > 0) {
+                        missingProducts.push({
+                            name: product,
+                            quantity: selectedProducts[product]
+                        });
+                    }
+                }
+                
+                return missingProducts;
+            }
+            
+            // Generar reporte en página
+            function generateReport() {
+                const missingProducts = getMissingProducts();
+                
+                if (missingProducts.length > 0) {
+                    reportContent.innerHTML = '';
+                    missingProducts.forEach(item => {
+                        const reportItem = document.createElement('div');
+                        reportItem.className = 'report-item';
+                        reportItem.innerHTML = `
+                            <span class="report-product">${item.name}</span>
+                            <span class="report-quantity">${item.quantity} unidades</span>
+                        `;
+                        reportContent.appendChild(reportItem);
+                    });
+                    
+                    report.style.display = 'block';
+                    report.scrollIntoView({ behavior: 'smooth' });
+                } else {
+                    reportContent.innerHTML = `
+                        <div class="empty-state">
+                            <i class="fas fa-check-circle"></i>
+                            <p>No hay productos faltantes en el inventario</p>
+                        </div>
+                    `;
+                    report.style.display = 'block';
+                }
+            }
+            
+            // Generar PDF
+            function generatePdfReport() {
+                const missingProducts = getMissingProducts();
+                
+                if (missingProducts.length === 0) {
+                    alert('No hay productos para generar el reporte');
+                    return;
+                }
+                
+                // Crear instancia de jsPDF
+                const doc = new jsPDF();
+                
+                // Agregar título
+                doc.setFontSize(20);
+                doc.setTextColor(46, 125, 50);
+                doc.text('Reporte de Productos Faltantes', 105, 20, { align: 'center' });
+                
+                // Agregar fecha
+                doc.setFontSize(12);
+                doc.setTextColor(100, 100, 100);
+                const now = new Date();
+                const formattedDate = now.toLocaleDateString('es-ES', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+                doc.text(`Generado el: ${formattedDate}`, 105, 30, { align: 'center' });
+                
+                // Preparar datos para la tabla
+                const tableData = missingProducts.map(item => [item.name, item.quantity.toString()]);
+                
+                // Agregar tabla
+                doc.autoTable({
+                    startY: 40,
+                    head: [['Producto', 'Cantidad']],
+                    body: tableData,
+                    theme: 'grid',
+                    headStyles: {
+                        fillColor: [46, 125, 50],
+                        textColor: 255,
+                        fontStyle: 'bold'
+                    },
+                    alternateRowStyles: {
+                        fillColor: [240, 248, 240]
+                    },
+                    margin: { top: 40 }
+                });
+                
+                // Agregar total
+                const total = missingProducts.reduce((sum, item) => sum + item.quantity, 0);
+                doc.setFontSize(14);
+                doc.setTextColor(0, 0, 0);
+                doc.text(`Total de productos: ${missingProducts.length}`, 14, doc.lastAutoTable.finalY + 15);
+                doc.text(`Total de unidades: ${total}`, 14, doc.lastAutoTable.finalY + 25);
+                
+                // Guardar PDF
+                doc.save('Reporte_Productos_Faltantes.pdf');
+            }
+            
+            // Mostrar la sección de vacuno por defecto
+            document.getElementById('vacuno').classList.add('active');
+        });
+    </script>
+</body>
+</html>
